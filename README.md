@@ -72,4 +72,14 @@ asc; `findMatchingRule` returns the first match in evaluation order (expired rul
 match, `expiresAt` is epoch ms); `serializeRuleFile` writes stable, priority-sorted JSON
 that round-trips byte-identically. Tested in `packages/core/test/rules.test.ts` (18 tests).
 
+Step 8 adds the backtester (`packages/core/src/backtest.ts`): `backtestRule(rule, events,
+options)` replays interrupt history through a candidate rule (using the exact live
+`ruleMatches` semantics, with burst sizes derived from the standard clusterer) and returns
+a `BacktestReport` — matched/suppressed counts, distinct senders touched, a 0–1 `riskScore`
+built from three weighted heuristics (urgent keywords like "urgent/deadline/interview",
+one-off senders, first-seen senders within a configurable window), per-event risk
+breakdowns, and `needsReview` when the score reaches the review threshold (default 0.5).
+`allow` rules match but suppress nothing; expired rules never match. Tested in
+`packages/core/test/backtest.test.ts` (13 tests).
+
 See SENTRY-PLAN.md for the full roadmap.
