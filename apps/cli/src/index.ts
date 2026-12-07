@@ -29,9 +29,11 @@ import { createHash } from "node:crypto";
 import {
   JsonlLogStore,
   DecisionLogStore,
+  FeedbackLogStore,
   clusterEvents,
   decideInterrupt,
   backtestRule,
+  markMissed,
   parseRuleFile,
   serializeRuleFile,
   makeRule,
@@ -88,6 +90,19 @@ const decisionStorage: LogStorage = {
 
 const logStore = new JsonlLogStore(eventStorage, clock);
 const decisionStore = new DecisionLogStore(decisionStorage, clock);
+
+/** fs-backed LogStorage port for the append-only "missed it" feedback log. */
+const FEEDBACK_PATH = join(DATA_DIR, "feedback.jsonl");
+const feedbackStorage: LogStorage = {
+  read(): string {
+    return existsSync(FEEDBACK_PATH) ? readFileSync(FEEDBACK_PATH, "utf8") : "";
+  },
+  append(text: string): void {
+    ensureDataDir();
+    appendFileSync(FEEDBACK_PATH, text);
+  },
+};
+const feedbackStore = new FeedbackLogStore(feedbackStorage, clock);
 
 // ---------------------------------------------------------------------------
 // Task context
@@ -423,34 +438,35 @@ function cmdMissed(args: Args): void {
     fail("missed requires --event <eventId>");
   }
   const { events } = logStore.replay();
-  const ev = events.find((e) => e.id === eventId);
-  if (ev === undefined) {
-    fail(`no event with id "${eventId}"`);
-  }
-  const current = decisionStore.replay().current;
-  const decision = current.get(eventId);
+  const decision = decisionStore.replay().current.get(eventId);
   if (decision === undefined) {
     fail(`event "${eventId}" has no current decision — nothing was suppressed`);
   }
-  if (decision.action === "allow") {
-    fail(`event "${eventId}" was allowed, not suppressed — nothing to tighten`);
-  }
 
-  // Auto-tighten the offending rule: raise its priority so it keeps winning,
-  // and narrow it by excluding urgent-looking titles from suppression.
-  const file = loadRuleFile();
-  const rule = file.rules.find((r) => r.id === decision.ruleId);
-  if (rule === undefined) {
-    fail(`rule "${decision.ruleId ?? "?"}" referenced by the decision no longer exists`);
-  }
-  rule.priority += 100;
-  saveRuleFile(file);
+  // Run the core feedback loop: undo the decision, auto-tighten the offending
+  // rule (urgent titles excluded, priority bumped), and report threshold drift.
+  const result = markMissed(eventId, {
+    events,
+    ruleFile: loadRuleFile(),
+    currentDecision: decision,
+    undoDecision: (id) => decisionStore.undo(id),
+    feedback: feedbackStore,
+    backtestOptions: { now: clock.now() },
+  });
+  saveRuleFile(result.ruleFile);
 
-  // Undo the suppression so the missed item is delivered again.
-  decisionStore.undo(decision.id);
+  const drift =
+    result.drift === null
+      ? "n/a"
+      : `${result.drift >= 0 ? "+" : ""}${result.drift.toFixed(2)}`;
   console.log(
-    `marked ${eventId} as missed: undid decision ${decision.id} (${decision.action}) and ` +
-      `tightened rule ${rule.id} (priority now ${rule.priority})`,
+    `marked ${eventId} as missed: undid decision ${result.undoneDecision.id} ` +
+      `(${result.undoneDecision.action})` +
+      (result.tightenedRule === null
+        ? " — rule could not be tightened further (max tightenings reached)"
+        : ` and tightened rule → ${result.tightenedRule.id} (priority ${result.tightenedRule.priority})`) +
+      `; risk drift ${drift}` +
+      (result.stillRisky ? " — WARNING: still above the review threshold" : ""),
   );
 }
 

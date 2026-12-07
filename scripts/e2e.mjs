@@ -120,6 +120,15 @@ try {
   r = run(tmp, ["missed", "--event", firstDecision.eventId]);
   check("missed exits 0", r.code === 0, r.out);
   check("missed tightens rule", r.out.includes("tightened rule"), r.out);
+  check("missed reports risk drift", r.out.includes("risk drift"), r.out);
+  check("feedback.jsonl exists", existsSync(join(tmp, "data", "feedback.jsonl")));
+  const feedbackLines = readFileSync(join(tmp, "data", "feedback.jsonl"), "utf8")
+    .trim()
+    .split("\n")
+    .map((l) => JSON.parse(l));
+  check("feedback entry recorded", feedbackLines.length === 1 && feedbackLines[0].eventId === firstDecision.eventId, JSON.stringify(feedbackLines));
+  const rulesAfterMiss = JSON.parse(readFileSync(join(tmp, "data", "rules.json"), "utf8"));
+  check("rule was re-forged with -t1 suffix", rulesAfterMiss.rules.some((r) => r.id.endsWith("-t1")), JSON.stringify(rulesAfterMiss.rules.map((r) => r.id)));
 
   // 7. Undo the remaining decision.
   const remaining = decisionLines.filter((e) => e.kind === "decide" && e.id !== firstDecision.id);

@@ -70,6 +70,12 @@ export interface RuleMatch {
   sender?: string;
   /** Case-insensitive substring match against the raw title. */
   titleRegex?: string;
+  /**
+   * Case-insensitive substring exclusions against the raw title: the event
+   * matches only when its title contains NONE of these strings. Used by the
+   * feedback loop to keep urgent-looking titles out of a tightened rule.
+   */
+  excludeTitle?: string[];
   /** Normalization fingerprint of the title, exact match. */
   fingerprint?: string;
   /** Local time-of-day window the event must fall in. */
@@ -181,6 +187,17 @@ function validateMatch(value: unknown, path: string): RuleMatch {
       }
       match[field] = v[field] as string;
     }
+  }
+  if (v["excludeTitle"] !== undefined) {
+    const ex = v["excludeTitle"];
+    if (
+      !Array.isArray(ex) ||
+      ex.length === 0 ||
+      !ex.every((x) => isNonEmptyString(x))
+    ) {
+      throw new Error(`${path}.excludeTitle must be a non-empty array of non-empty strings`);
+    }
+    match.excludeTitle = [...(ex as string[])];
   }
   if (v["timeWindow"] !== undefined) {
     const tw = v["timeWindow"];
@@ -331,6 +348,12 @@ export function ruleMatches(rule: Rule, input: RuleInput, now: number): boolean 
   }
   if (m.titleRegex !== undefined && !input.title.toLowerCase().includes(m.titleRegex.toLowerCase())) {
     return false;
+  }
+  if (m.excludeTitle !== undefined) {
+    const lowerTitle = input.title.toLowerCase();
+    if (m.excludeTitle.some((ex) => lowerTitle.includes(ex.toLowerCase()))) {
+      return false;
+    }
   }
   if (m.fingerprint !== undefined && m.fingerprint !== fingerprint(input.title)) {
     return false;

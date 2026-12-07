@@ -124,11 +124,30 @@ Step 10 adds the CLI (`apps/cli/src/index.ts`) with the full command surface —
 `export.json`). `propose` forges a rule from a cluster card and backtests it
 against history before it can be applied; `apply` refuses rules whose risk score
 is above the review threshold unless `--force` is given, then records one
-decision per suppressed event. `missed` undoes the suppression and tightens the
-offending rule's priority. `pnpm e2e` (`scripts/e2e.mjs`) runs the real CLI in a
+decision per suppressed event. `missed` runs the core feedback loop: it undoes
+the suppression, re-forges the offending rule without urgent-looking titles
+(`excludeTitle` matchers, priority bumped, id suffixed `-t{n}`), and reports the
+threshold drift. `pnpm e2e` (`scripts/e2e.mjs`) runs the real CLI in a
 fresh OS-temp sandbox and asserts the full flow: seed → cluster → propose →
 apply → digest file exists with the deferred items (plus task stamping, missed
 feedback, undo and export).
+
+## "Missed it" feedback loop
+
+`packages/core/src/feedback.ts` implements the safety valve of the rule system.
+When a suppressed interrupt turns out to have been important, `markMissed`
+(1) appends an entry to an append-only feedback log (`FeedbackLogStore`,
+`data/feedback.jsonl` in the CLI), (2) undoes the offending decision so the
+item is delivered again, (3) auto-tightens the offending rule — the rule DSL
+gained an `excludeTitle` matcher (case-insensitive substring exclusions), and
+tightening re-forges the rule with the urgent keywords (urgent / deadline /
+interview / ...) excluded and its priority bumped by 100, up to
+`MAX_TIGHTENINGS` (3) times, and (4) backtests the tightened rule against the
+same history to report threshold drift (`riskAfter - riskBefore`, plus a
+`stillRisky` flag when the score is still at/above the review threshold).
+`thresholdDrift()` aggregates the feedback log into a drift report (per-miss
+drift, mean drift, how many rules are still risky). Tested in
+`packages/core/test/feedback.test.ts` (15 tests).
 
 ## Web UI
 
