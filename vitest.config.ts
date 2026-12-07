@@ -7,5 +7,11 @@ export default defineConfig({
       "apps/*/test/**/*.test.ts",
     ],
     environment: "node",
+    server: {
+      deps: {
+        // node:sqlite is newer than vite's builtin list; load it natively.
+        external: ["node:sqlite"],
+      },
+    },
   },
 });
