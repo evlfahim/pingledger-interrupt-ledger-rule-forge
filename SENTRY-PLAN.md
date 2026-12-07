@@ -37,7 +37,7 @@ All logic lives in `@pingledger/core` as pure ESM with four injected ports — `
 - [x] 1. Scaffold the pnpm workspace (packages/core, apps/cli, apps/web, apps/ext), tsconfig, esbuild config, vitest, and one smoke test that imports core; check: `pnpm test` passes.
 - [x] 2. Define the interrupt event schema and the append-only JSONL log store (append, replay, tail, corrupt-line recovery) with injected Clock; check: `pnpm vitest run packages/core/test/log.test.ts`.
 - [x] 3. Add the optional node:sqlite index adapter that rebuilds purely from the JSONL log; check: `pnpm vitest run packages/core/test/index.test.ts` asserts index-query results equal log-replay results.
-- [ ] 4. Implement capture adapters behind one interface — drop-folder inbox watcher, stdin JSONL pipe, manual quick-capture, and a deterministic fake adapter; check: `pnpm vitest run packages/core/test/capture.test.ts`.
+- [x] 4. Implement capture adapters behind one interface — drop-folder inbox watcher, stdin JSONL pipe, manual quick-capture, and a deterministic fake adapter; check: `pnpm vitest run packages/core/test/capture.test.ts`.
 - [ ] 5. Implement normalization and stable fingerprinting (strip numbers, UUIDs, hashes, paths, counters, emoji; tokenize; hash) with golden-file cases; check: `pnpm vitest run packages/core/test/normalize.test.ts`.
 - [ ] 6. Implement clustering (app+sender, fingerprint, hour-of-day bucket) plus burst detection over a seeded 500-event fixture; check: `pnpm vitest run packages/core/test/cluster.test.ts` asserts expected cluster count and burst grouping.
 - [ ] 7. Implement the rule DSL: JSON schema, parse/validate, priority ordering, expiry, and serialize round-trip; check: `pnpm vitest run packages/core/test/rules.test.ts`.
