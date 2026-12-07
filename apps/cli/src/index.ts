@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 /**
  * PingLedger CLI — thin consumer of @pingledger/core.
  *
@@ -17,19 +16,21 @@
  *   ledger task start "write Q3 report" | task stop | task show
  *   ledger clusters [--limit N]
  *   ledger propose --cluster <key> --action mute|defer|batch|badge-only|allow [--name N]
- *   ledger apply [--force]
+ *   ledger apply [--force] [--enforce]
  *   ledger digest [--format md|csv]
  *   ledger missed --event <id>
  *   ledger undo <decisionId>
  *   ledger export
  */
 import { mkdirSync, readFileSync, writeFileSync, appendFileSync, existsSync } from "node:fs";
+import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
 import {
   JsonlLogStore,
   DecisionLogStore,
   FeedbackLogStore,
+  OsRuleHost,
   clusterEvents,
   decideInterrupt,
   backtestRule,
@@ -46,6 +47,8 @@ import {
   type RuleActionType,
   type InterruptEvent,
   type Cluster,
+  type CommandRunner,
+  type OsPlatform,
 } from "@pingledger/core";
 
 // ---------------------------------------------------------------------------
@@ -103,6 +106,42 @@ const feedbackStorage: LogStorage = {
   },
 };
 const feedbackStore = new FeedbackLogStore(feedbackStorage, clock);
+
+// ---------------------------------------------------------------------------
+// RuleHost wiring: real OS enforcement via child_process.
+// ---------------------------------------------------------------------------
+
+/** Map node's process.platform onto PingLedger's OsPlatform. */
+function currentPlatform(): OsPlatform {
+  switch (process.platform) {
+    case "darwin":
+      return "darwin";
+    case "win32":
+      return "win32";
+    default:
+      return "linux";
+  }
+}
+
+/** Real CommandRunner: spawn the command through the platform shell. */
+const commandRunner: CommandRunner = {
+  run(command: string): { code: number; output: string } {
+    const res = spawnSync(command, { shell: true, encoding: "utf8", timeout: 10_000 });
+    return {
+      code: res.status ?? 1,
+      output: `${res.stdout ?? ""}${res.stderr ?? ""}`,
+    };
+  },
+};
+
+/** Build the real OsRuleHost for this machine. */
+function buildOsRuleHost(): OsRuleHost {
+  return new OsRuleHost({
+    platform: currentPlatform(),
+    runner: commandRunner,
+    clock,
+  });
+}
 
 // ---------------------------------------------------------------------------
 // Task context
@@ -366,6 +405,29 @@ function cmdApply(args: Args): void {
     }
   }
   console.log(`applied ${file.rules.length} rule(s); recorded ${recorded} suppression decision(s)`);
+
+  // --enforce: hand every recorded decision to the real RuleHost so the OS
+  // actually suppresses (macOS Focus via Shortcuts, Linux KDE DND via gdbus,
+  // Windows registry flag). Failures are reported but never silent.
+  if (args.flags.has("enforce")) {
+    const host = buildOsRuleHost();
+    const current = decisionStore.replay().current;
+    let enforced = 0;
+    let failed = 0;
+    for (const decision of current.values()) {
+      const res = host.apply(decision);
+      if (res.ok) {
+        enforced += 1;
+      } else {
+        failed += 1;
+        console.error(`  enforcement failed for ${decision.id}: ${res.detail}`);
+      }
+    }
+    console.log(
+      `enforced ${enforced} decision(s) on ${currentPlatform()}` +
+        (failed > 0 ? ` (${failed} failed — see above)` : ""),
+    );
+  }
 }
 
 function collectDigestItems(): { event: InterruptEvent; decisionAction: string }[] {
@@ -523,13 +585,15 @@ Commands:
   task    start <desc> | stop | show                           manage the active task
   clusters [--limit N]                                         list cluster cards
   propose --cluster <key> --action <a> [--name N]              forge + backtest a rule
-  apply [--force]                                              apply rules, record decisions
+  apply [--force] [--enforce]                                  apply rules, record decisions
   digest [--format md|csv]                                     export deferred items
   missed  --event <id>                                         mark a suppressed item important
   undo    <decisionId>                                         reverse a decision
   export                                                       dump events+decisions+rules
 
-All data lives in ./data (portable, append-only JSONL).`;
+All data lives in ./data (portable, append-only JSONL).
+\`apply --enforce\` also hands every decision to the OS RuleHost (macOS Focus
+via Shortcuts, Linux KDE DND via gdbus, Windows registry flag).`;
 
 function main(): void {
   const argv = process.argv.slice(2);

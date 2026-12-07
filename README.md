@@ -66,10 +66,13 @@ tests. Wire the OS-level notification source into one of the first two:
 ### macOS
 
 Use a notification-grabbing script (Hammerspoon, Keyboard Maestro, or a
-`log stream` filter) to pipe JSONL into the CLI's stdin adapter:
+`log stream` filter) to pipe JSONL into the CLI's stdin adapter. A complete,
+copy-pasteable Hammerspoon watcher lives in
+[`scripts/macos/hammerspoon-capture.md`](scripts/macos/hammerspoon-capture.md):
 
 ```sh
-# Hammerspoon: on each notification, append one JSON line
+# Hammerspoon: on each notification, append one JSON line to the inbox
+# (full init.lua in scripts/macos/hammerspoon-capture.md)
 hs -c '...' | node --experimental-transform-types apps/cli/src/index.ts record-stdin
 # or drop JSONL files into the watched inbox folder:
 echo '{"app":"Slack","sender":"#general","title":"3 new mentions"}' > ~/pingledger-inbox/$(date +%s).jsonl
@@ -78,30 +81,42 @@ echo '{"app":"Slack","sender":"#general","title":"3 new mentions"}' > ~/pingledg
 Grant the script notification access under System Settings → Privacy &
 Security → Notifications.
 
+Enforcement (turning rules into real Focus suppression) uses the
+[`shortcuts` CLI](scripts/macos/PingLedger.shortcut.md) — create the
+`PingLedger Mute` Shortcuts action once, then `ledger apply --enforce`.
+
 ### Linux
 
 Pipe your notification daemon's events (e.g. `dunstify`, `notify-osd`, or a
-`dbus-monitor` filter for `org.freedesktop.Notifications`) as JSONL:
+`dbus-monitor` filter for `org.freedesktop.Notifications`) as JSONL. A
+complete, copy-pasteable dbus watcher lives in
+[`scripts/linux/dbus-capture.sh`](scripts/linux/dbus-capture.sh):
 
 ```sh
+./scripts/linux/dbus-capture.sh &   # watches Notify signals → ~/pingledger-inbox
+# or pipe a daemon's JSONL straight into the stdin adapter:
 dbus-monitor --session "type='signal',interface='org.freedesktop.Notifications'" \
   | your-parser.sh \
   | node --experimental-transform-types apps/cli/src/index.ts record-stdin
 ```
 
 Or drop one JSONL file per notification into the inbox folder the drop-folder
-adapter polls.
+adapter polls. Enforcement toggles KDE Do-Not-Disturb via `gdbus`
+([scripts/linux/PingLedger.dnd.md](scripts/linux/PingLedger.dnd.md)).
 
 ### Windows
 
-Use a PowerShell notification-listener script (or Task Scheduler on the
-`Windows.UI.Notifications` event) that writes JSONL, then either pipe it to
-stdin or drop files into the inbox folder:
+Use a PowerShell notification-listener script that writes JSONL, then either
+pipe it to stdin or drop files into the inbox folder. A copy-pasteable
+watcher lives in [`scripts/windows/notify-capture.ps1`](scripts/windows/notify-capture.ps1):
 
 ```powershell
 '{"app":"Slack","sender":"#general","title":"3 new mentions"}' |
   Out-File -Append $env:USERPROFILE\pingledger-inbox\notify.jsonl
 ```
+
+Enforcement writes a reversible per-action suppression flag into the
+registry ([scripts/windows/PingLedger.enforce.md](scripts/windows/PingLedger.enforce.md)).
 
 ### Any OS (manual)
 
@@ -211,9 +226,14 @@ view-models:
   `chrome.notifications.onShown`), or `FakeCaptureAdapter` (scripted,
   deterministic, for tests). `pipeAdapterToStore` wires any adapter to a
   store.
-- **`RuleHost`** — apply/undo/digest sink. The CLI and the web server each
-  implement it against their own `./data` files; a plugin host implements it
-  against its own KV or event bus.
+- **`RuleHost`** — apply/undo/digest enforcement port
+  (`packages/core/src/host.ts`). Two implementations ship: `RecordingRuleHost`
+  (in-memory, for tests and log-only hosts) and `OsRuleHost` (real OS
+  enforcement through an injected `CommandRunner`: macOS `shortcuts run`
+  Focus toggle, Linux `gdbus` KDE DND, Windows registry flag; digests via
+  `osascript`/`notify-send`/PowerShell). The CLI wires `OsRuleHost` with
+  `child_process` behind `ledger apply --enforce`; a plugin host implements
+  the same port against its own KV or event bus.
 
 The UI is swappable the same way: `apps/web` renders against a `LedgerApi`
 port with two implementations — `HttpLedgerApi` (fetch against the local

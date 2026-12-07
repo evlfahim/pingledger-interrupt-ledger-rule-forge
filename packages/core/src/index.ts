@@ -35,6 +35,7 @@ export * from "./rules.js";
 export * from "./backtest.js";
 export * from "./decide.js";
 export * from "./feedback.js";
+export * from "./host.js";
 
 export const CORE_NAME = "@pingledger/core";
 export const CORE_VERSION = "0.1.0";
