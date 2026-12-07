@@ -130,4 +130,23 @@ fresh OS-temp sandbox and asserts the full flow: seed → cluster → propose �
 apply → digest file exists with the deferred items (plus task stamping, missed
 feedback, undo and export).
 
+## Web UI
+
+`apps/web` is a zero-framework vanilla-TS single page built with esbuild
+(`pnpm --filter web build` → `apps/web/dist/{index.html,web.js}`). It renders
+four views against a `LedgerApi` port:
+
+- **Timeline** — every interrupt, newest first, with its current decision.
+- **Cluster cards** — one-click *mute / defer / batch* buttons that forge a
+  rule from the cluster (app + sender + fingerprint) via the API.
+- **Backtest preview panel** — matched/suppressed counts, distinct senders,
+  risk score vs. the review threshold, per-factor breakdown, and Apply /
+  Apply-anyway buttons (the UI never hand-writes rule JSON).
+- **Digest** — deferred items grouped by cluster.
+
+Two API implementations ship: `HttpLedgerApi` (fetch against the local HTTP
+server — endpoints wired in step 12) and `MemoryLedgerApi` (deterministic demo
+data, used until the server exists and by tests). Serve the built page with
+any static server, e.g. `python3 -m http.server 4310 -d apps/web/dist`.
+
 See SENTRY-PLAN.md for the full roadmap.
