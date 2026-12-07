@@ -78,6 +78,27 @@ const gitignore = readFileSync(join(repoRoot, ".gitignore"), "utf8");
 check("data/ is gitignored", /^data\/$/m.test(gitignore));
 check("release/ is gitignored", /^release\/$/m.test(gitignore));
 
+// 5b. No local data or build artifacts are actually tracked by git.
+//     (A gitignore rule only helps for untracked files; anything already
+//     committed stays tracked. Assert the index is genuinely clean of them.)
+const tracked = spawnSync("git", ["ls-files"], { cwd: repoRoot, encoding: "utf8" });
+check("git ls-files runs", tracked.status === 0, tracked.stderr);
+const trackedFiles = (tracked.stdout || "").split("\n").filter(Boolean);
+const trackedArtifacts = trackedFiles.filter(
+  (f) =>
+    // local ledger data (any data/ folder anywhere in the repo)
+    /(^|\/)data\//.test(f) ||
+    // packaged releases and staging output
+    /^release\//.test(f) ||
+    // packaged apps / installers
+    /\.(AppImage|deb|rpm|exe|msi|dmg|vsix|zip)$/i.test(f),
+);
+check(
+  "no local data or build artifacts are tracked",
+  trackedArtifacts.length === 0,
+  trackedArtifacts.join(", "),
+);
+
 // 6. Package + checksum.
 const pkg = spawnSync("node", [join(repoRoot, "scripts", "release.mjs")], {
   cwd: repoRoot,
