@@ -34,9 +34,12 @@ pnpm typecheck   # tsc --noEmit across all packages
 
 ## Status
 
-## Status
-
-Step 2 of the plan: interrupt event schema (`packages/core/src/schema.ts`) and the
+Step 3 of the plan: interrupt event schema (`packages/core/src/schema.ts`), the
 append-only JSONL log store (`packages/core/src/log.ts`) with injected Clock and a
-`LogStorage` port (in-memory implementation included; corrupt-line recovery on replay).
+`LogStorage` port (in-memory implementation included; corrupt-line recovery on replay),
+and the optional disposable SQLite index (`packages/core/src/sqlite.ts`) that rebuilds
+purely from the JSONL log. The index takes an injected `SqliteDb` port so the core stays
+node-free; the `node:sqlite` host adapter lives in `apps/cli/src/sqlite.ts` (loaded via
+`createRequire` so bundlers never resolve the builtin). Index-query results are asserted
+equal to log-replay results in `packages/core/test/index.test.ts`.
 See SENTRY-PLAN.md for the full roadmap.

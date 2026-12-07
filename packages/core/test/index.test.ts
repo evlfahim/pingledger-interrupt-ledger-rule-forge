@@ -11,7 +11,7 @@ import {
   type InterruptEvent,
   type SqliteDb,
 } from "@pingledger/core";
-import { openSqliteDb } from "../src/sqlite.js";
+import { openSqliteDb } from "../../../apps/cli/src/sqlite.js";
 
 const T0 = 1_700_000_000_000;
 
