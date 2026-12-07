@@ -44,4 +44,11 @@ port), `QuickCaptureAdapter`, and a deterministic `FakeCaptureAdapter` — all b
 `CaptureAdapter` interface with `start/stop/poll` semantics, lenient `source` defaulting,
 and per-adapter error collection for bad lines. The core stays node-free; hosts wire the
 real filesystem and stdin through the ports.
+
+Step 5 adds normalization and stable fingerprinting (`packages/core/src/normalize.ts`):
+NFKC normalize, strip URLs, unix/windows paths, UUIDs, long hex hashes, emoji and
+counters, lowercase, tokenize, then fingerprint with a versioned FNV-1a 32-bit hash
+(`fp1-xxxxxxxx`). "3 new mentions", "17 new mentions" and "✅ 3 new mentions" collapse
+into one fingerprint; golden-file cases live in `packages/core/test/golden/normalize.golden.json`
+(regenerate with `GOLDEN_UPDATE=1 pnpm vitest run packages/core/test/normalize.test.ts`).
 See SENTRY-PLAN.md for the full roadmap.

@@ -1,0 +1,128 @@
+[
+  {
+    "name": "counter-variants collapse",
+    "input": "3 new mentions",
+    "normalized": "new mentions",
+    "tokens": [
+      "new",
+      "mentions"
+    ],
+    "fingerprint": "fp1-36e17a50"
+  },
+  {
+    "name": "different counter, same fingerprint",
+    "input": "17 new mentions",
+    "normalized": "new mentions",
+    "tokens": [
+      "new",
+      "mentions"
+    ],
+    "fingerprint": "fp1-36e17a50"
+  },
+  {
+    "name": "emoji + counter + channel suffix collapse",
+    "input": "✅ 3 new mentions in #general",
+    "normalized": "new mentions in general",
+    "tokens": [
+      "new",
+      "mentions",
+      "in",
+      "general"
+    ],
+    "fingerprint": "fp1-b0aae5d3"
+  },
+  {
+    "name": "thousands-separated counter",
+    "input": "You have 1,204 unread messages",
+    "normalized": "you have unread messages",
+    "tokens": [
+      "you",
+      "have",
+      "unread",
+      "messages"
+    ],
+    "fingerprint": "fp1-7a90372f"
+  },
+  {
+    "name": "uuid stripped",
+    "input": "Task abc12345-6789-4abc-8def-0123456789ab assigned to you",
+    "normalized": "task assigned to you",
+    "tokens": [
+      "task",
+      "assigned",
+      "to",
+      "you"
+    ],
+    "fingerprint": "fp1-e703db7e"
+  },
+  {
+    "name": "hex hash stripped",
+    "input": "Build passed on commit 9f2c7ab1d3e4f5a6b7c8",
+    "normalized": "build passed on commit",
+    "tokens": [
+      "build",
+      "passed",
+      "on",
+      "commit"
+    ],
+    "fingerprint": "fp1-826de8d3"
+  },
+  {
+    "name": "unix path stripped",
+    "input": "Saved to /Users/jane/reports/q3/final.pdf",
+    "normalized": "saved to",
+    "tokens": [
+      "saved",
+      "to"
+    ],
+    "fingerprint": "fp1-2f9a3fe5"
+  },
+  {
+    "name": "windows path stripped",
+    "input": "Opened C:\\Users\\Jane\\Desktop\\notes.txt",
+    "normalized": "opened",
+    "tokens": [
+      "opened"
+    ],
+    "fingerprint": "fp1-c8f069e0"
+  },
+  {
+    "name": "url stripped",
+    "input": "See https://example.com/deep/link?x=1 for details",
+    "normalized": "see for details",
+    "tokens": [
+      "see",
+      "for",
+      "details"
+    ],
+    "fingerprint": "fp1-1ea8b6ad"
+  },
+  {
+    "name": "case and punctuation insensitive",
+    "input": "URGENT: meeting moved!!",
+    "normalized": "urgent meeting moved",
+    "tokens": [
+      "urgent",
+      "meeting",
+      "moved"
+    ],
+    "fingerprint": "fp1-81c27f3a"
+  },
+  {
+    "name": "pure emoji normalizes to empty",
+    "input": "🎉🚀✨",
+    "normalized": "",
+    "tokens": [],
+    "fingerprint": "fp1-811c9dc5"
+  },
+  {
+    "name": "different words keep different fingerprints",
+    "input": "2 new mentions",
+    "normalized": "new mentions",
+    "tokens": [
+      "new",
+      "mentions"
+    ],
+    "fingerprint": "fp1-36e17a50"
+  }
+]
