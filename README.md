@@ -62,4 +62,14 @@ Tested over a deterministic seeded 500-event fixture (LCG, seed 42) in
 `packages/core/test/cluster.test.ts`: 24 expected clusters, a 12-event storm in
 one burst, and a 10-minute gap split into two bursts.
 
+Step 7 adds the rule DSL (`packages/core/src/rules.ts`): declarative JSON rules with
+matchers on app, sender, title substring, normalization fingerprint, local time window
+(wraps past midnight), active task (null = no task) and minimum burst size, plus one
+action — `mute | defer | batch | badge-only | allow` with optional sorted `digestAt`
+hours. `validateRule`/`validateRuleFile`/`parseRuleFile` give precise error messages and
+reject duplicate ids; `sortRules` orders by priority desc, then createdAt asc, then id
+asc; `findMatchingRule` returns the first match in evaluation order (expired rules never
+match, `expiresAt` is epoch ms); `serializeRuleFile` writes stable, priority-sorted JSON
+that round-trips byte-identically. Tested in `packages/core/test/rules.test.ts` (18 tests).
+
 See SENTRY-PLAN.md for the full roadmap.
