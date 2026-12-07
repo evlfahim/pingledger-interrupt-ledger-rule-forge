@@ -68,6 +68,60 @@ check("mentions Store port", /\bStore\b/.test(readme));
 check("mentions CaptureAdapter port", /CaptureAdapter/.test(readme));
 check("mentions UI swap", /LedgerApi|UI/i.test(readme));
 
+// ---------------------------------------------------------------------------
+// 4. plugin.manifest.json exists, is valid JSON, and has required fields.
+// ---------------------------------------------------------------------------
+const manifestPath = join(root, "plugin.manifest.json");
+let manifest = null;
+try {
+  manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
+  check("plugin.manifest.json exists and is valid JSON", true);
+} catch (err) {
+  check(`plugin.manifest.json exists and is valid JSON (${err.message})`, false);
+}
+if (manifest) {
+  const REQUIRED_MANIFEST_FIELDS = ["name", "version", "entry", "ports", "permissions", "viewModels"];
+  for (const field of REQUIRED_MANIFEST_FIELDS) {
+    const value = manifest[field];
+    const ok =
+      value !== undefined &&
+      value !== null &&
+      value !== "" &&
+      (!Array.isArray(value) || value.length > 0);
+    check(`manifest field present: ${field}`, ok);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 5. README has no angle-bracket placeholder patterns like <ts-resolve loader>.
+//    (Skips fenced code blocks and inline code spans, where angle brackets are
+//    legitimate shell syntax such as <id> in usage examples.)
+// ---------------------------------------------------------------------------
+const placeholderHits = [];
+{
+  let inFence = false;
+  readme.split("\n").forEach((line, i) => {
+    if (/^\s*```/.test(line)) {
+      inFence = !inFence;
+      return;
+    }
+    if (inFence) return;
+    // Strip inline code spans before scanning.
+    const stripped = line.replace(/`[^`]*`/g, "");
+    const match = stripped.match(/<[a-z][a-z0-9-]*(?: [^<>]*)?>/i);
+    if (match) placeholderHits.push(`line ${i + 1}: ${match[0]}`);
+  });
+}
+check(
+  `no angle-bracket placeholders in README prose${placeholderHits.length ? ` (${placeholderHits.join("; ")})` : ""}`,
+  placeholderHits.length === 0,
+);
+
+// ---------------------------------------------------------------------------
+// 6. A Windows section heading exists in README.
+// ---------------------------------------------------------------------------
+check("README has a Windows section heading", /^#{1,3} .*Windows/m.test(readme));
+
 console.log("");
 if (failures > 0) {
   console.error(`docs:check FAILED — ${failures} of ${checks} checks failed`);
