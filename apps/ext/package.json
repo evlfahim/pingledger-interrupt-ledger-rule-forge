@@ -1,0 +1,12 @@
+{
+  "name": "ext",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "esbuild src/background.ts --bundle --format=esm --platform=browser --outfile=dist/background.js && node scripts/copy-static.mjs"
+  },
+  "dependencies": {
+    "@pingledger/core": "workspace:*"
+  }
+}

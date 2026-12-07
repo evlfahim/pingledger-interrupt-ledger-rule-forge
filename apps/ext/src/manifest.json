@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "PingLedger",
+  "version": "0.1.0",
+  "description": "Local-first interrupt ledger: records notifications and forges them into tested mute/defer/batch rules.",
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "permissions": ["notifications"]
+}
