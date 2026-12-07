@@ -28,9 +28,31 @@ pnpm install
 
 ```sh
 pnpm test        # run all vitest suites
+pnpm e2e         # end-to-end CLI check (seeds → clusters → propose → apply → digest)
 pnpm build       # bundle web, ext and core with esbuild
 pnpm typecheck   # tsc --noEmit across all packages
 ```
+
+## CLI
+
+The `ledger` CLI (`apps/cli/src/index.ts`) is a thin consumer of the core and
+writes everything to a portable `./data` folder next to the working directory:
+
+```sh
+ledger task start "write Q3 report"          # stamps every following interrupt
+ledger record --app Slack --sender "#general" --title "3 new mentions" [--body B]
+ledger clusters [--limit N]                  # cluster cards with keys
+ledger propose --cluster <key> --action mute|defer|batch|badge-only|allow
+                                             # forges a rule + backtests it
+ledger apply [--force]                       # applies rules, records decisions
+ledger digest [--format md|csv]              # exports deferred items to data/
+ledger missed --event <id>                   # auto-tightens the offending rule
+ledger undo <decisionId>                     # reverses a decision
+ledger export                                # dumps events+decisions+rules
+```
+
+Run it from source with `node --experimental-transform-types apps/cli/src/index.ts …`
+(the `pnpm e2e` script does this via `scripts/ts-resolve.mjs`).
 
 ## Status
 
@@ -94,5 +116,18 @@ restoring the previous decision when a later one superseded it, or reverting to
 allowed-by-default. Replay maintains per-event decision stacks, recovers corrupt
 lines, and exposes `currentDecision(eventId)`. Tested in
 `packages/core/test/decide.test.ts` (16 tests).
+
+Step 10 adds the CLI (`apps/cli/src/index.ts`) with the full command surface —
+`record`, `task start/stop/show`, `clusters`, `propose`, `apply`, `digest`,
+`missed`, `undo`, `export` — all writing to a portable `./data` folder
+(`events.jsonl`, `decisions.jsonl`, `rules.json`, `task.json`, `digest-*.{md,csv}`,
+`export.json`). `propose` forges a rule from a cluster card and backtests it
+against history before it can be applied; `apply` refuses rules whose risk score
+is above the review threshold unless `--force` is given, then records one
+decision per suppressed event. `missed` undoes the suppression and tightens the
+offending rule's priority. `pnpm e2e` (`scripts/e2e.mjs`) runs the real CLI in a
+fresh OS-temp sandbox and asserts the full flow: seed → cluster → propose →
+apply → digest file exists with the deferred items (plus task stamping, missed
+feedback, undo and export).
 
 See SENTRY-PLAN.md for the full roadmap.
