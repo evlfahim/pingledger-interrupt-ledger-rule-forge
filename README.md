@@ -51,4 +51,15 @@ counters, lowercase, tokenize, then fingerprint with a versioned FNV-1a 32-bit h
 (`fp1-xxxxxxxx`). "3 new mentions", "17 new mentions" and "✅ 3 new mentions" collapse
 into one fingerprint; golden-file cases live in `packages/core/test/golden/normalize.golden.json`
 (regenerate with `GOLDEN_UPDATE=1 pnpm vitest run packages/core/test/normalize.test.ts`).
+
+Step 6 adds clustering and burst detection (`packages/core/src/cluster.ts`):
+`clusterEvents(events, options)` groups events by (app, sender, title fingerprint,
+local hour bucket) into `Cluster` cards (count, first/last ts, latest title/task,
+event ids), sorted by count descending. Within each cluster, consecutive events
+within `burstWindowMs` (default 5 minutes) merge into one `Burst`, so a message
+storm counts as one event. `hourBuckets: "none"` merges across the whole day.
+Tested over a deterministic seeded 500-event fixture (LCG, seed 42) in
+`packages/core/test/cluster.test.ts`: 24 expected clusters, a 12-event storm in
+one burst, and a 10-minute gap split into two bursts.
+
 See SENTRY-PLAN.md for the full roadmap.
