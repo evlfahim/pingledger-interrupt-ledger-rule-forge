@@ -13,6 +13,7 @@
  *
  * Commands:
  *   ledger record --app A --sender S --title T [--body B] [--task X]
+ *   ledger record-stdin            # read JSONL events from stdin until EOF
  *   ledger task start "write Q3 report" | task stop | task show
  *   ledger clusters [--limit N]
  *   ledger propose --cluster <key> --action mute|defer|batch|badge-only|allow [--name N]
@@ -22,7 +23,7 @@
  *   ledger undo <decisionId>
  *   ledger export
  */
-import { mkdirSync, readFileSync, writeFileSync, appendFileSync, existsSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync, appendFileSync, existsSync, readSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
@@ -31,6 +32,8 @@ import {
   DecisionLogStore,
   FeedbackLogStore,
   OsRuleHost,
+  StdinJsonlAdapter,
+  pipeAdapterToStore,
   clusterEvents,
   decideInterrupt,
   backtestRule,
@@ -259,6 +262,60 @@ function cmdRecord(args: Args): void {
     source: "cli",
   });
   console.log(`recorded ${event.id} — ${event.app} / ${event.sender}: "${event.title}"`);
+}
+
+/**
+ * `record-stdin` — the stdin JSONL pipe adapter.
+ *
+ * Reads one JSON event per line from stdin until EOF (e.g.
+ * `tail -f ~/pingledger-inbox/*.jsonl | ledger record-stdin`), appends every
+ * valid line to the ledger, and reports bad lines without aborting the pipe.
+ */
+function cmdRecordStdin(): void {
+  const chunks: string[] = [];
+  // Synchronously drain stdin until EOF; pipes from scripts close on exit.
+  const fd = process.stdin.fd;
+  const buf = Buffer.alloc(64 * 1024);
+  for (;;) {
+    let bytes: number;
+    try {
+      bytes = readSync(fd, buf, 0, buf.length, null);
+    } catch (err) {
+      // EAGAIN on a non-blocking pipe means "no data right now"; treat as EOF.
+      if ((err as NodeJS.ErrnoException).code === "EAGAIN") break;
+      throw err;
+    }
+    if (bytes === 0) break;
+    chunks.push(buf.subarray(0, bytes).toString("utf8"));
+  }
+  const text = chunks.join("");
+
+  let cursor = 0;
+  const source = {
+    readLine(): string | null {
+      if (cursor >= text.length) return null;
+      const nl = text.indexOf("\n", cursor);
+      const end = nl === -1 ? text.length : nl;
+      const line = text.slice(cursor, end);
+      cursor = end + 1;
+      return line;
+    },
+  };
+
+  const adapter = new StdinJsonlAdapter(source, "stdin");
+  let recorded = 0;
+  pipeAdapterToStore(adapter, {
+    append(input) {
+      logStore.append(input);
+      recorded += 1;
+    },
+  });
+  adapter.poll();
+
+  for (const err of adapter.lastErrors) {
+    console.error(`skipped bad line (${err.reason}): ${err.raw.slice(0, 120)}`);
+  }
+  console.log(`recorded ${recorded} event(s) from stdin`);
 }
 
 function cmdTask(args: Args): void {
@@ -582,6 +639,7 @@ Usage: ledger <command> [options]
 
 Commands:
   record  --app A --sender S --title T [--body B] [--task X]   record one interrupt
+  record-stdin                                                 read JSONL events from stdin until EOF
   task    start <desc> | stop | show                           manage the active task
   clusters [--limit N]                                         list cluster cards
   propose --cluster <key> --action <a> [--name N]              forge + backtest a rule
@@ -602,6 +660,9 @@ function main(): void {
   switch (command) {
     case "record":
       cmdRecord(args);
+      break;
+    case "record-stdin":
+      cmdRecordStdin();
       break;
     case "task":
       cmdTask(args);

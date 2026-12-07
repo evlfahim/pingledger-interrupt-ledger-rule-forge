@@ -14,7 +14,7 @@ pnpm test             # run all vitest suites (116 tests)
 pnpm e2e              # end-to-end CLI check in a temp sandbox
 pnpm build            # bundle core, web and ext with esbuild
 pnpm typecheck        # tsc --noEmit across all packages
-pnpm release          # package release/pingledger-<version>.zip + SHA256SUMS
+pnpm release          # package release/pingledger-VERSION.zip + SHA256SUMS
 pnpm release:check    # verify portability & release hygiene end-to-end
 pnpm docs:check       # verify this README covers all required sections
 ```
@@ -29,8 +29,15 @@ complete backup; it is gitignored so local data is never committed.
 Run the CLI from source (Node 22 type-stripping via the workspace loader):
 
 ```sh
-node --experimental-transform-types --import '<ts-resolve loader>' apps/cli/src/index.ts <command>
+# Run the CLI from source (Node 22 type-stripping via the workspace loader):
+node --experimental-transform-types \
+  --import 'data:text/javascript,import{register}from"node:module";import{pathToFileURL}from"node:url";register("FILE_URL_OF_ts-resolve.mjs",pathToFileURL("./"));' \
+  apps/cli/src/index.ts COMMAND
 ```
+
+where `FILE_URL_OF_ts-resolve.mjs` is the absolute file path of this repo's
+`scripts/ts-resolve.mjs` wrapped in `pathToFileURL(...)` — exactly how
+`scripts/e2e.mjs` spawns the CLI (it substitutes the real path at runtime).
 
 `pnpm e2e` does exactly this in a fresh OS-temp sandbox. The full command
 surface:
@@ -40,12 +47,12 @@ ledger task start "write Q3 report"          # stamps every following interrupt
 ledger task stop
 ledger record --app Slack --sender "#general" --title "3 new mentions" [--body B] [--task X]
 ledger clusters [--limit N]                  # cluster cards with keys
-ledger propose --cluster <key> --action mute|defer|batch|badge-only|allow [--name N]
+ledger propose --cluster KEY --action mute|defer|batch|badge-only|allow [--name N]
                                              # forges a rule + backtests it against history
 ledger apply [--force]                       # applies rules, records one decision per event
 ledger digest [--format md|csv]              # exports deferred items into ./data
-ledger missed --event <id>                   # mark a suppressed item important (auto-tightens)
-ledger undo <decisionId>                     # reverses a decision
+ledger missed --event ID                     # mark a suppressed item important (auto-tightens)
+ledger undo DECISION_ID                      # reverses a decision
 ledger export                                # dumps events+decisions+rules to ./data/export.json
 ```
 
@@ -73,7 +80,10 @@ copy-pasteable Hammerspoon watcher lives in
 ```sh
 # Hammerspoon: on each notification, append one JSON line to the inbox
 # (full init.lua in scripts/macos/hammerspoon-capture.md)
-hs -c '...' | node --experimental-transform-types apps/cli/src/index.ts record-stdin
+hs -c 'dofile(os.getenv("HOME") .. "/.hammerspoon/init.lua")'
+# then drain the inbox the watcher writes into the ledger's stdin adapter:
+tail -f ~/pingledger-inbox/*.jsonl | \
+  node --experimental-transform-types apps/cli/src/index.ts record-stdin
 # or drop JSONL files into the watched inbox folder:
 echo '{"app":"Slack","sender":"#general","title":"3 new mentions"}' > ~/pingledger-inbox/$(date +%s).jsonl
 ```
@@ -261,7 +271,7 @@ PingLedger):
   wherever you run the CLI or server. It is gitignored — local data is never
   committed.
 - **`pnpm release`** (`scripts/release.mjs`) packages a portable zip into
-  `release/pingledger-<version>.zip` (gitignored) containing the source,
+  `release/pingledger-VERSION.zip` (gitignored) containing the source,
   docs, an esbuild-bundled `@pingledger/core` under `node_modules/`, and an
   empty `data/` placeholder — unzip anywhere writable and run.
 - **SHA256 for every release** — `release/SHA256SUMS` holds the SHA256 of the
