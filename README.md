@@ -145,8 +145,29 @@ four views against a `LedgerApi` port:
 - **Digest** — deferred items grouped by cluster.
 
 Two API implementations ship: `HttpLedgerApi` (fetch against the local HTTP
-server — endpoints wired in step 12) and `MemoryLedgerApi` (deterministic demo
-data, used until the server exists and by tests). Serve the built page with
-any static server, e.g. `python3 -m http.server 4310 -d apps/web/dist`.
+server) and `MemoryLedgerApi` (deterministic demo data, used by tests).
+
+## HTTP API (local server)
+
+`apps/web/src/server.ts` is a ~100-line node:http shell around a pure
+`LedgerService` (no node:* imports in the routing logic), serving the UI and a
+same-origin JSON API on `127.0.0.1:4310` by default:
+
+- `GET /events`, `GET /decisions`, `GET /rules`, `GET /clusters`, `GET /digest`
+- `POST /events` (record one interrupt), `POST /propose` (forge a backtested
+  candidate rule from a cluster), `POST /backtest`, `POST /apply` (refuses
+  high-risk rules unless `force`), `POST /undo`, `POST /digest`
+
+All state lives in the same portable `./data` folder as the CLI
+(`events.jsonl`, `decisions.jsonl`, `rules.json`), so the server and CLI share
+one ledger. Run it from the repo root:
+
+```
+node --experimental-transform-types --import '<ts-resolve loader>' apps/web/src/server.ts
+```
+
+or build first and serve `apps/web/dist` with any static server. Tests:
+`pnpm vitest run apps/web/test/api.test.ts` drives the real server with fetch
+against in-memory log stores.
 
 See SENTRY-PLAN.md for the full roadmap.
