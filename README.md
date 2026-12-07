@@ -82,4 +82,17 @@ breakdowns, and `needsReview` when the score reaches the review threshold (defau
 `allow` rules match but suppress nothing; expired rules never match. Tested in
 `packages/core/test/backtest.test.ts` (13 tests).
 
+Step 9 adds the decision engine (`packages/core/src/decide.ts`):
+`decideInterrupt(event, rules, options)` finds the first matching rule (priority
+order, expired rules never match) and returns a `DecisionDraft` — the action
+(`allow | mute | defer | batch | badge-only`) plus a human-readable reason that
+names the rule (or explains the default allow). `DecisionLogStore` is an
+append-only JSONL decision log behind the same `LogStorage` port: `record`
+appends `decide` entries (deterministic `d{n}` ids, Clock timestamps), `undo`
+appends `undo` entries that reverse the current decision for an event —
+restoring the previous decision when a later one superseded it, or reverting to
+allowed-by-default. Replay maintains per-event decision stacks, recovers corrupt
+lines, and exposes `currentDecision(eventId)`. Tested in
+`packages/core/test/decide.test.ts` (16 tests).
+
 See SENTRY-PLAN.md for the full roadmap.

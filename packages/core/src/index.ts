@@ -33,6 +33,7 @@ export * from "./normalize.js";
 export * from "./cluster.js";
 export * from "./rules.js";
 export * from "./backtest.js";
+export * from "./decide.js";
 
 export const CORE_NAME = "@pingledger/core";
 export const CORE_VERSION = "0.1.0";
