@@ -35,7 +35,7 @@ All logic lives in `@pingledger/core` as pure ESM with four injected ports — `
 
 ## Steps
 - [x] 1. Scaffold the pnpm workspace (packages/core, apps/cli, apps/web, apps/ext), tsconfig, esbuild config, vitest, and one smoke test that imports core; check: `pnpm test` passes.
-- [ ] 2. Define the interrupt event schema and the append-only JSONL log store (append, replay, tail, corrupt-line recovery) with injected Clock; check: `pnpm vitest run packages/core/test/log.test.ts`.
+- [x] 2. Define the interrupt event schema and the append-only JSONL log store (append, replay, tail, corrupt-line recovery) with injected Clock; check: `pnpm vitest run packages/core/test/log.test.ts`.
 - [ ] 3. Add the optional node:sqlite index adapter that rebuilds purely from the JSONL log; check: `pnpm vitest run packages/core/test/index.test.ts` asserts index-query results equal log-replay results.
 - [ ] 4. Implement capture adapters behind one interface — drop-folder inbox watcher, stdin JSONL pipe, manual quick-capture, and a deterministic fake adapter; check: `pnpm vitest run packages/core/test/capture.test.ts`.
 - [ ] 5. Implement normalization and stable fingerprinting (strip numbers, UUIDs, hashes, paths, counters, emoji; tokenize; hash) with golden-file cases; check: `pnpm vitest run packages/core/test/normalize.test.ts`.
