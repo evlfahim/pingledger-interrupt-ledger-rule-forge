@@ -1,0 +1,8 @@
+{
+  "name": "pingledger",
+  "version": "0.1.0",
+  "entry": "core.mjs",
+  "ports": ["Store", "Clock", "CaptureAdapter", "RuleHost"],
+  "permissions": ["storage"],
+  "viewModels": ["Cluster", "Decision", "BacktestReport"]
+}
