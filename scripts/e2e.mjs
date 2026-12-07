@@ -150,6 +150,62 @@ try {
   // 9. Task stop.
   r = run(tmp, ["task", "stop"]);
   check("task stop exits 0", r.code === 0, r.out);
+
+  // 10. End-to-end suppression: a forged rule suppresses a matching seeded
+  //     event, and undo restores it (no current decision = allowed by default).
+  //
+  //     A fresh sandbox keeps this assertion independent of the priority
+  //     bump the `missed` step gave the earlier defer rule.
+  const tmp2 = mkdtempSync(join(tmpdir(), "pingledger-e2e2-"));
+  try {
+    const seeds2 = [
+      ["Slack", "#general", "3 new mentions"],
+      ["Slack", "#general", "17 new mentions"],
+      ["Mail", "boss@corp.example", "URGENT: deadline moved"],
+    ];
+    for (const [app, sender, title] of seeds2) {
+      r = run(tmp2, ["record", "--app", app, "--sender", sender, "--title", title]);
+      check(`seed2 record ${app}/${sender}`, r.code === 0 && r.out.includes("recorded"), r.out);
+    }
+    const eventsFile2 = join(tmp2, "data", "events.jsonl");
+    const eventLines2 = readFileSync(eventsFile2, "utf8").trim().split("\n").map((l) => JSON.parse(l));
+    const slackEvent2 = eventLines2.find((e) => e.app === "Slack" && e.sender === "#general");
+    check("seed2 slack event found", slackEvent2 !== undefined);
+
+    r = run(tmp2, ["clusters"]);
+    check("seed2 clusters exits 0", r.code === 0, r.out);
+    const keyLine2 = r.out.split("\n").find((l) => l.includes("Slack"));
+    const clusterKey2 = keyLine2?.match(/^\s*\[([^\]]+)\]/)?.[1];
+    check("seed2 cluster key parsed", clusterKey2 !== undefined, r.out);
+
+    // Forge the rule (propose backtests it, apply records the decisions).
+    r = run(tmp2, ["propose", "--cluster", clusterKey2, "--action", "mute", "--name", "Mute Slack general (e2e)"]);
+    check("seed2 mute propose exits 0", r.code === 0, r.out);
+    r = run(tmp2, ["apply"]);
+    check("seed2 mute apply exits 0", r.code === 0, r.out);
+    check("seed2 apply suppressed both slack events", r.out.includes("recorded 2 suppression decision"), r.out);
+
+    r = run(tmp2, ["export"]);
+    check("seed2 export exits 0", r.code === 0, r.out);
+    let dump = JSON.parse(readFileSync(join(tmp2, "data", "export.json"), "utf8"));
+    let slackDecision = dump.currentDecisions.find((d) => d.eventId === slackEvent2.id);
+    check("slack event suppressed by forged rule", slackDecision !== undefined && slackDecision.action === "mute", JSON.stringify(slackDecision));
+    check("suppression names the forged rule", slackDecision !== undefined && /Mute Slack general \(e2e\)/.test(slackDecision.reason), slackDecision?.reason ?? "");
+    const mailDecision = dump.currentDecisions.find((d) => d.eventId === eventLines2.find((e) => e.app === "Mail").id);
+    check("non-matching mail event untouched", mailDecision === undefined, JSON.stringify(mailDecision));
+
+    // Undo restores the original state: the event is allowed by default again.
+    r = run(tmp2, ["undo", slackDecision.id]);
+    check("undo of suppression exits 0", r.code === 0, r.out);
+    check("undo output confirms revert", r.out.includes("reverted"), r.out);
+    r = run(tmp2, ["export"]);
+    check("seed2 re-export exits 0", r.code === 0, r.out);
+    dump = JSON.parse(readFileSync(join(tmp2, "data", "export.json"), "utf8"));
+    slackDecision = dump.currentDecisions.find((d) => d.eventId === slackEvent2.id);
+    check("undo restored the slack event to allowed", slackDecision === undefined, JSON.stringify(slackDecision));
+  } finally {
+    rmSync(tmp2, { recursive: true, force: true });
+  }
 } finally {
   rmSync(tmp, { recursive: true, force: true });
 }

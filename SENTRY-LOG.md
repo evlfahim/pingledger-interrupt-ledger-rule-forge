@@ -37,3 +37,63 @@
 - 2026-12-07 15:41 Step 21 done: Ran all three verification commands with the new manifest, fixed README, and updated docs-check — `pnpm docs:check` exits 0 (28 checks passed), `pnpm test` exits 0 (12 files, 132 tests passed), `pnpm e2e` exits 0 (28 assertions passed: seed → clusters → propose → apply → digest → missed → undo → export). No stray artifacts left in the working tree.
 - 2026-12-07 15:40 Step 21 done: Step 21 complete. All three verification commands exit 0 with the new plugin.manifest.json, fixed README, and updated docs-check: `pnpm docs:check` (28 checks passed, including manifest fields, no README placeholders, Windows heading), `pnpm test` (12 test files, 132 tests passed), and `pnpm e2e` (28 assertions passed covering seed → clusters → propose → apply → digest → missed → undo → export). Working tree clean; log entry appended and committed as 18212b3.
 - 2026-12-07 15:45 Step 22 done: Step 22 complete (commit 1f850aa). Verified apps/web/data/*.jsonl and release/*.zip were never actually tracked — .gitignore's `data/` and `release/` rules already cover them (git ls-files shows 70 files, none under those paths; git check-ignore confirms both). Added a genuine release:check assertion in scripts/release-check.mjs: it runs `git ls-files` and fails if any tracked file matches local-data (`*/data/*`), release output (`release/`), or packaged-app/installer extensions (zip/AppImage/deb/rpm/exe/msi/dmg/vsix). Verified `pnpm release:check` exits 0 (23 checks) and negative-tested by `git add -f apps/web/data/events.jsonl` → check FAILs with the offending path listed, then unstaged.
+- 2026-12-07 15:41 Step 22 done: Step 22 complete. Investigation showed apps/web/data/*.jsonl and release/*.zip were never actually tracked by git — .gitignore's `data/` and `release/` rules already cover them (git ls-files: 70 files, none under those paths; git check-ignore confirms). Added a genuine enforcement assertion to scripts/release-check.mjs: it runs `git ls-files` and fails if any tracked file matches local data (any `data/` folder), release output (`release/`), or packaged-app/installer extensions (zip/AppImage/deb/rpm/exe/msi/dmg/vsix). Verified: `pnpm release:check` exits 0 with 23 checks passing; negative-tested by force-adding apps/web/data/events.jsonl → the new check FAILs naming the file, then unstaged. Committed as 1f850aa with log entry 0d2fc38.
+
+- 2026-12-07 11:45 Step 23 done: Final verification + end-to-end suppression assertion.
+
+  Added e2e section 10 (scripts/e2e.mjs): a fresh temp sandbox seeds 2 Slack/#general events + 1 Mail event, forges a mute rule via `propose`/`apply`, and asserts (a) both Slack events get a current `mute` decision whose reason names the forged rule, (b) the non-matching Mail event stays untouched, (c) `undo <decisionId>` reverts it, and (d) a re-export shows the Slack event restored to allowed (no current decision). Sandbox is created in the OS temp folder and deleted afterwards. Note: this runs in its own sandbox because the main flow's `missed` step re-forges the defer rule with a +100 priority bump that would outrank a later mute rule.
+
+  Real command output (all exit 0):
+
+  ```
+  $ pnpm test
+ ✓ packages/core/test/feedback.test.ts (15 tests) 35ms
+ ✓ apps/web/test/api.test.ts (12 tests) 110ms
+ ✓ packages/core/test/rules.test.ts (18 tests) 25ms
+ ✓ packages/core/test/cluster.test.ts (9 tests) 28ms
+ ✓ packages/core/test/decide.test.ts (16 tests) 17ms
+ ✓ packages/core/test/index.test.ts (5 tests) 724ms
+ ✓ packages/core/test/backtest.test.ts (13 tests) 12ms
+ ✓ packages/core/test/capture.test.ts (12 tests) 18ms
+ ✓ packages/core/test/host.test.ts (16 tests) 12ms
+ ✓ packages/core/test/log.test.ts (7 tests) 12ms
+ ✓ packages/core/test/normalize.test.ts (7 tests) 22ms
+ ✓ packages/core/test/smoke.test.ts (2 tests) 4ms
+ Test Files  12 passed (12)
+      Tests  132 passed (132)
+
+  $ pnpm e2e   (tail)
+  ok  task stop exits 0
+  ok  seed2 record Slack/#general
+  ok  seed2 record Slack/#general
+  ok  seed2 record Mail/boss@corp.example
+  ok  seed2 slack event found
+  ok  seed2 clusters exits 0
+  ok  seed2 cluster key parsed
+  ok  seed2 mute propose exits 0
+  ok  seed2 mute apply exits 0
+  ok  seed2 apply suppressed both slack events
+  ok  seed2 export exits 0
+  ok  slack event suppressed by forged rule
+  ok  suppression names the forged rule
+  ok  non-matching mail event untouched
+  ok  undo of suppression exits 0
+  ok  undo output confirms revert
+  ok  seed2 re-export exits 0
+  ok  undo restored the slack event to allowed
+
+e2e PASSED
+
+  $ pnpm build
+> pingledger@0.1.0 build /work/pingledger-interrupt-ledger-rule-forge
+> node scripts/esbuild.mjs
+built apps/web/dist/web.js
+built apps/ext/dist/background.js
+built packages/core/dist/core.mjs
+built apps/ext/dist/manifest.json
+
+  $ pnpm typecheck
+> pingledger@0.1.0 typecheck /work/pingledger-interrupt-ledger-rule-forge
+> tsc --noEmit -p packages/core/tsconfig.json && tsc --noEmit -p apps/cli/tsconfig.json && tsc --noEmit -p apps/web/tsconfig.json && tsc --noEmit -p apps/ext/tsconfig.json
+  (no errors — exit 0)
+  ```
