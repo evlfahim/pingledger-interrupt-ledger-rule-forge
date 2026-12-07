@@ -19,6 +19,7 @@ __pycache__/
 *.dmg
 *.vsix
 # local data, logs and secrets
+data/
 *.db
 *.db-wal
 *.db-shm

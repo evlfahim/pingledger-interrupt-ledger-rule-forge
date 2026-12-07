@@ -31,6 +31,8 @@ pnpm test        # run all vitest suites
 pnpm e2e         # end-to-end CLI check (seeds → clusters → propose → apply → digest)
 pnpm build       # bundle web, ext and core with esbuild
 pnpm typecheck   # tsc --noEmit across all packages
+pnpm release     # package release/pingledger-<version>.zip + SHA256SUMS
+pnpm release:check # verify portability & release hygiene end-to-end
 ```
 
 ## CLI
@@ -53,6 +55,32 @@ ledger export                                # dumps events+decisions+rules
 
 Run it from source with `node --experimental-transform-types apps/cli/src/index.ts …`
 (the `pnpm e2e` script does this via `scripts/ts-resolve.mjs`).
+
+## Portability & releases
+
+PingLedger is portable by construction (habits borrowed from the ICMP
+PingLedger):
+
+- **Single-folder `data/`** — all state (`events.jsonl`, `decisions.jsonl`,
+  `rules.json`, `task.json`, digests, `export.json`) lives in one `data/`
+  folder next to wherever you run the CLI or server. Copying that folder is a
+  complete backup. It is gitignored — local data is never committed.
+- **`pnpm release`** (`scripts/release.mjs`) packages a portable zip into
+  `release/pingledger-<version>.zip` (gitignored) containing the source,
+  docs, an esbuild-bundled `@pingledger/core` under `node_modules/`, and an
+  empty `data/` placeholder — unzip anywhere writable and run.
+- **SHA256 for every release** — `release/SHA256SUMS` holds the SHA256 of the
+  packaged zip; verify with `sha256sum -c release/SHA256SUMS`.
+- **`THIRD-PARTY-NOTICES.md`** — runtime dependencies (Node built-ins only at
+  runtime; esbuild/typescript/vitest for development) and prior art.
+- **`docs/compatibility.md`** — the schema-migration policy: versioned
+  artifacts, additive-vs-breaking rules, one-way explicit migration, and the
+  disposable SQLite index.
+
+`pnpm release:check` (`scripts/release-check.mjs`) verifies all of the above:
+docs exist, `data/` and `release/` are gitignored, packaging works, the zip
+contains the required files, `SHA256SUMS` matches, and the unzipped folder
+runs the CLI from a fresh directory.
 
 ## Status
 

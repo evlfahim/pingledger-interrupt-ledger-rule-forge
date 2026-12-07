@@ -241,6 +241,7 @@ function cmdTask(args: Args): void {
 }
 
 function loadClusters(): { clusters: Cluster[]; totalEvents: number; totalBursts: number } {
+  ensureDataDir();
   const { events, corrupt } = logStore.replay();
   if (corrupt.length > 0) {
     console.error(`warning: ${corrupt.length} corrupt line(s) in ${EVENTS_PATH} (recovered)`);
