@@ -36,7 +36,7 @@ export interface CaptureError {
 }
 
 /** Shared adapter plumbing: start/stop state and the event sink. */
-abstract class BaseAdapter implements CaptureAdapter {
+export abstract class BaseAdapter implements CaptureAdapter {
   readonly name: string;
   private sink: ((event: NewInterruptEvent) => void) | null = null;
 

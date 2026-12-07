@@ -189,4 +189,26 @@ or build first and serve `apps/web/dist` with any static server. Tests:
 `pnpm vitest run apps/web/test/api.test.ts` drives the real server with fetch
 against in-memory log stores.
 
+## Browser extension (MV3)
+
+`apps/ext` is a skeleton MV3 extension that feeds the same core ledger:
+
+- `src/manifest.json` — MV3 manifest (service worker `background.js`,
+  `notifications` permission).
+- `src/chrome-store.ts` — `ChromeLogStorage`: a `LogStorage` port backed by
+  `chrome.storage.local` (write-through mirror + `load()` hydration, so the
+  core's synchronous port contract is preserved).
+- `src/notifications-adapter.ts` — `NotificationsCaptureAdapter`: implements
+  the core `CaptureAdapter` on `chrome.notifications.onShown`, converts each
+  shown notification into a ledger event (app/sender/title, FNV-1a body hash)
+  and updates the toolbar badge with the captured count. All chrome APIs are
+  injected as ports, so the adapter is testable with fakes.
+- `src/background.ts` — wires storage → `JsonlLogStore` → adapter.
+
+Build and load it in Chrome (`chrome://extensions` → Load unpacked):
+
+```sh
+pnpm --filter ext build   # → apps/ext/dist/{background.js,manifest.json}
+```
+
 See SENTRY-PLAN.md for the full roadmap.
