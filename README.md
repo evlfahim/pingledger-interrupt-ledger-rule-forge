@@ -34,5 +34,9 @@ pnpm typecheck   # tsc --noEmit across all packages
 
 ## Status
 
-Step 1 of the plan: workspace scaffolded with core smoke test. See SENTRY-PLAN.md for the
-full roadmap.
+## Status
+
+Step 2 of the plan: interrupt event schema (`packages/core/src/schema.ts`) and the
+append-only JSONL log store (`packages/core/src/log.ts`) with injected Clock and a
+`LogStorage` port (in-memory implementation included; corrupt-line recovery on replay).
+See SENTRY-PLAN.md for the full roadmap.

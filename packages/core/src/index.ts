@@ -24,6 +24,10 @@ export class FixedClock implements Clock {
   }
 }
 
+export * from "./schema.js";
+export * from "./jsonl.js";
+export * from "./log.js";
+
 export const CORE_NAME = "@pingledger/core";
 export const CORE_VERSION = "0.1.0";
 
