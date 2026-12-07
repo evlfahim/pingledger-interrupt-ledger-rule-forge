@@ -1,16 +1,71 @@
 # PingLedger — Interrupt Ledger & Rule Forge
 
-Local-first ledger that records every notification with its app, time and active task,
-clusters the noise, and forges the history into one-click mute/defer/batch rules you can
-backtest against your own past before applying them — and undo afterwards.
+Local-first ledger that records every notification with its app, time and active task, clusters the noise, and forges the history into one-click mute/defer/batch rules you can backtest against your own past before applying them — and undo afterwards.
 
-## Quick start
+## Screenshots
+
+No screenshots yet — the web UI (`http://127.0.0.1:4310`) shows a timeline of
+interrupts, cluster cards with one-click mute/defer/batch buttons, a backtest
+preview panel and a digest view. Drop PNGs into `docs/screenshots/` and they
+will render here as Markdown images.
+
+## Why PingLedger?
+
+| | RescueTime / ActivityWatch | OS Do-Not-Disturb / Focus | PingLedger |
+|---|---|---|---|
+| Output | Charts and dashboards ("4h 12m in Slack") | All-or-nothing or time-based modes | Executable rules + an append-only decision log |
+| Granularity | Per app | Per mode, per time window | Per sender, per pattern, per time window, per task, per burst |
+| History | Look at it and stop | Never looks at history | Replays your own past through a candidate rule (backtest) before it applies |
+| Reversibility | N/A | Manual | Every suppression is logged and `ledger undo DECISION_ID` reverses it |
+| Wrongly muted message | Lost | Lost | "Missed it" flag auto-tightens the offending rule |
+
+The one-line difference: RescueTime tells you Slack interrupts you;
+PingLedger turns that same history into a tested rule ("Slack #general before
+10:00 → digest at 10:00/13:00/16:00") that actually removes the interrupts.
+
+## Features
+
+- **Append-only JSONL interrupt log** — app, sender, title, body hash,
+  timestamp, active task, source adapter. Human-diffable, greppable, no
+  lock-in; the optional SQLite index is disposable and rebuildable from the log.
+- **Task context** — `ledger task start "write Q3 report"` stamps every
+  following interrupt, so rules can be "mute everything except my task X".
+- **Normalization + stable fingerprints** — numbers, UUIDs, hashes, paths,
+  emoji and counters are stripped, so "3 new mentions" and "17 new mentions"
+  collapse into one cluster.
+- **Clustering + burst detection** — grouped by app+sender, fingerprint and
+  hour-of-day bucket; N interrupts in M minutes count as one burst, not N events.
+- **Rule DSL** — declarative JSON matchers (app/sender/fingerprint-regex/
+  time-window/task/burst-size) with actions mute | defer-to-digest | batch |
+  badge-only | allow, priority ordering and expiry.
+- **One-click rule forge** — every cluster card offers "mute this", "digest
+  this", "batch this"; the UI never hand-writes JSON.
+- **Backtester** — replays the last N days through a candidate rule and reports
+  suppressed count, distinct senders touched and a 0–1 false-suppression risk
+  score; `apply` refuses risky rules above the review threshold unless forced.
+- **Decision engine + undo** — every notification gets allow/mute/defer/batch
+  plus a human-readable reason in an append-only decision log; `ledger undo`
+  reverses any decision.
+- **Digest view** — deferred items grouped by cluster into a readable
+  morning/afternoon/evening brief, exported as Markdown or CSV.
+- **"Missed it" feedback loop** — marking a suppressed item important
+  auto-tightens the offending rule and reports threshold drift over time.
+- **Capture adapters behind one interface** — drop-folder inbox watcher, stdin
+  JSONL pipe (for scripts/Keyboard Maestro/Hammerspoon), manual quick-capture
+  CLI, and a deterministic fake adapter for tests.
+- **Portable by construction** — single `data/` folder, SHA256 for every
+  release zip, `THIRD-PARTY-NOTICES.md`, and a documented schema-compatibility
+  policy (`docs/compatibility.md`).
+- **Browser-extension adapter (MV3)** — reuses the exact same core bundle, so
+  desktop and web interrupts share one ledger and one rule set.
+
+## Install and run (quick start)
 
 Requirements: Node 22+ and pnpm 9+.
 
 ```sh
 pnpm install          # install the workspace
-pnpm test             # run all vitest suites (116 tests)
+pnpm test             # run all vitest suites
 pnpm e2e              # end-to-end CLI check in a temp sandbox
 pnpm build            # bundle core, web and ext with esbuild
 pnpm typecheck        # tsc --noEmit across all packages
@@ -24,23 +79,19 @@ folder next to wherever you run them (`events.jsonl`, `decisions.jsonl`,
 `rules.json`, `task.json`, digests, `export.json`). Copying that folder is a
 complete backup; it is gitignored so local data is never committed.
 
-## Running the CLI
+### Running the CLI
 
-Run the CLI from source (Node 22 type-stripping via the workspace loader):
+Run the CLI from source with Node 22 type-stripping plus the workspace
+resolver (`scripts/ts-resolve.mjs`), exactly how `scripts/e2e.mjs` spawns it:
 
 ```sh
-# Run the CLI from source (Node 22 type-stripping via the workspace loader):
 node --experimental-transform-types \
-  --import 'data:text/javascript,import{register}from"node:module";import{pathToFileURL}from"node:url";register("FILE_URL_OF_ts-resolve.mjs",pathToFileURL("./"));' \
+  --import 'data:text/javascript,import{register}from"node:module";import{pathToFileURL}from"node:url";register("file:///ABSOLUTE/PATH/TO/scripts/ts-resolve.mjs",pathToFileURL("./"));' \
   apps/cli/src/index.ts COMMAND
 ```
 
-where `FILE_URL_OF_ts-resolve.mjs` is the absolute file path of this repo's
-`scripts/ts-resolve.mjs` wrapped in `pathToFileURL(...)` — exactly how
-`scripts/e2e.mjs` spawns the CLI (it substitutes the real path at runtime).
-
-`pnpm e2e` does exactly this in a fresh OS-temp sandbox. The full command
-surface:
+Replace `ABSOLUTE/PATH/TO` with this repo's absolute path (the e2e script
+substitutes the real path at runtime). The full command surface:
 
 ```sh
 ledger task start "write Q3 report"          # stamps every following interrupt
@@ -48,7 +99,7 @@ ledger task stop
 ledger record --app Slack --sender "#general" --title "3 new mentions" [--body B] [--task X]
 ledger clusters [--limit N]                  # cluster cards with keys
 ledger propose --cluster KEY --action mute|defer|batch|badge-only|allow [--name N]
-                                             # forges a rule + backtests it against history
+                                            # forges a rule + backtests it against history
 ledger apply [--force]                       # applies rules, records one decision per event
 ledger digest [--format md|csv]              # exports deferred items into ./data
 ledger missed --event ID                     # mark a suppressed item important (auto-tightens)
@@ -56,11 +107,25 @@ ledger undo DECISION_ID                      # reverses a decision
 ledger export                                # dumps events+decisions+rules to ./data/export.json
 ```
 
+### Running the web UI
+
 The web UI and its local HTTP API share the same `./data` folder:
 
 ```sh
 pnpm --filter web build                      # → apps/web/dist/{index.html,web.js}
 node --experimental-transform-types apps/web/src/server.ts   # serves http://127.0.0.1:4310
+```
+
+## Tests
+
+```sh
+pnpm test         # 12 vitest suites, 132 unit tests (core, web API)
+pnpm e2e          # real CLI in a fresh OS-temp sandbox: seed → cluster →
+                  # propose → apply → digest → missed → undo → export,
+                  # including a forged-rule suppression + undo round-trip
+pnpm typecheck    # tsc --noEmit across all four packages
+pnpm release:check  # portability & release hygiene (23 checks)
+pnpm docs:check      # README/manifest documentation checks (28 checks)
 ```
 
 ## Per-OS capture setup
@@ -309,7 +374,7 @@ Build and load it in Chrome (`chrome://extensions` → Load unpacked):
 pnpm --filter ext build   # → apps/ext/dist/{background.js,manifest.json}
 ```
 
-## Architecture notes (per-step detail)
+## Architecture notes
 
 Step 2 defines the interrupt event schema (`packages/core/src/schema.ts`) and
 the append-only JSONL log store (`packages/core/src/log.ts`) with injected
@@ -346,4 +411,4 @@ excluded via `excludeTitle`, priority bumped, up to 3 tightenings), and
 reports threshold drift (`riskAfter - riskBefore`, `stillRisky` flag).
 `thresholdDrift()` aggregates the feedback log into a drift report.
 
-See SENTRY-PLAN.md for the full roadmap.
+See SENTRY-PLAN.md for the full roadmap and CHANGELOG.md for release history.
